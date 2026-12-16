@@ -136,6 +136,8 @@ dialog::backdrop{background:#0008}
     <h2><b>2</b>品目を話す</h2>
     <button class="big" id="talk"></button>
     <p class="hint">「江別市 4人工 2万円」のように、<b>品名・数・値段</b>を続けて話してください。ボタンを押すたびに1行ずつ増えます。</p>
+    <label for="say">または、ここにキーボードの🎤マイクで話す</label>
+    <div class="row"><input id="say" placeholder="例：高速代 1式 1万5千円" autocomplete="off" enterkeyhint="done"><button class="ghost" id="sayAdd" style="flex:none">追加</button></div>
     <div class="heard" id="heard"></div>
     <ul class="items" id="items"></ul>
     <p class="hint" id="sampleNote">いま入っているのは見本です。「新しくする」で消せます。</p>
@@ -238,45 +240,54 @@ function parse(t){
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let dict=null,live=null;
 if(window.claude?.use){claude.use('dictation').then(d=>{dict=d}).catch(()=>{})}
-function listen(onText,onState){
-  if(SR){
-    const r=new SR();r.lang='ja-JP';r.interimResults=true;r.continuous=false;
-    let fin='';
-    r.onresult=e=>{let tmp='';for(const x of e.results){x.isFinal?fin=x[0].transcript:tmp+=x[0].transcript}onText(fin||tmp,false)};
-    r.onend=()=>{onState(false);if(fin)onText(fin,true)};
-    r.onerror=e=>{onState(false);if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('マイクが使えません。キーボードの🎤マイクで話してください')};
-    try{r.start();onState(true);return{stop:()=>r.stop()}}catch{}
-  }
+let srBad=false;
+function listen(onText,onState,onFail){
   if(dict){
     let fin='';
     dict.onPartial(({text})=>onText(fin+text,false));
     dict.onFinal(({text})=>{fin+=text;onText(fin,false)});
     dict.onState(({state})=>{if(state==='idle'){onState(false);if(fin)onText(fin,true)}});
-    dict.start().then(()=>onState(true)).catch(()=>{onState(false);toast('キーボードの🎤マイクで話してください')});
+    dict.start().then(()=>onState(true)).catch(()=>{onState(false);onFail()});
     return{stop:()=>dict.stop()};
   }
-  return null;
+  if(SR&&!srBad){
+    const r=new SR();r.lang='ja-JP';r.interimResults=true;r.continuous=false;
+    let fin='';
+    r.onresult=e=>{let tmp='';for(const x of e.results){x.isFinal?fin=x[0].transcript:tmp+=x[0].transcript}onText(fin||tmp,false)};
+    r.onend=()=>{onState(false);if(fin)onText(fin,true)};
+    r.onerror=e=>{if(/not-allowed|service-not-allowed|audio-capture|network/.test(e.error)){srBad=true;onState(false);onFail()}};
+    try{r.start();onState(true);return{stop:()=>r.stop()}}catch{srBad=true}
+  }
+  onFail();return null;
 }
 function micField(btn){
   const id=btn.dataset.for,el=$(id);
   if(live){live.stop();return}
   const base=el.value;
-  live=listen((t,end)=>{el.value=(id==='note'&&base?base+'\n':'')+t;if(end)el.dispatchEvent(new Event('input',{bubbles:true}))},on=>{btn.classList.toggle('on',on);if(!on)live=null});
-  if(!live){el.focus();toast('キーボードの🎤マイクを押して話してください')}
+  live=listen((t,end)=>{el.value=(id==='note'&&base?base+'\n':'')+t;if(end)el.dispatchEvent(new Event('input',{bubbles:true}))},on=>{btn.classList.toggle('on',on);if(!on)live=null},
+    ()=>{live=null;el.focus();toast('キーボードの🎤マイクを押して話してください')});
 }
 document.querySelectorAll('.mic').forEach(b=>{b.innerHTML=MIC;b.onclick=()=>micField(b)});
 
 const talk=$('talk');
 const talkIdle=()=>{talk.classList.remove('on');talk.innerHTML=MIC+'押して話す'};talkIdle();
 function unsample(){if(S.sample){S.sample=false;$('sampleNote').hidden=true}}
+function addSaid(t){
+  t=t.trim();if(!t)return;
+  if(S.sample){S.items=[];unsample()}
+  const it=parse(t);S.items.push(it);save();renderItems();
+  const h=$('heard');h.style.display='block';h.textContent='追加しました：'+it.n+' / '+it.q+it.u+' / '+yen(it.p)+'（違うときは下で直せます）';
+}
+function kbd(){const e=$('say');e.focus();e.scrollIntoView({block:'center'});toast('キーボードの🎤マイクを押して話し、「追加」を押してください')}
 talk.onclick=()=>{
   if(live){live.stop();return}
   const h=$('heard');
-  live=listen((t,end)=>{h.style.display='block';h.textContent='聞き取り中：'+t;
-    if(end){if(S.sample){S.items=[];unsample()}const it=parse(t);S.items.push(it);save();renderItems();h.textContent='追加しました：'+it.n+' / '+it.q+it.u+' / '+yen(it.p)+'（違うときは下で直せます）'}},
-    on=>{if(on){talk.classList.add('on');talk.innerHTML=MIC+'聞いています…（押すと止まる）'}else{talkIdle();live=null}});
-  if(!live){if(S.sample){S.items=[];unsample()}S.items.push({n:'',q:1,u:'式',p:0});save();renderItems();$('n'+(S.items.length-1)).focus();toast('キーボードの🎤マイクを押して品名を話してください')}
+  live=listen((t,end)=>{h.style.display='block';h.textContent='聞き取り中：'+t;if(end)addSaid(t)},
+    on=>{if(on){talk.classList.add('on');talk.innerHTML=MIC+'聞いています…（押すと止まる）'}else{talkIdle();live=null}},
+    ()=>{live=null;talkIdle();kbd()});
 };
+$('sayAdd').onclick=()=>{addSaid($('say').value);$('say').value=''};
+$('say').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('sayAdd').click()}});
 
 /* ---------- 品目一覧 ---------- */
 function renderItems(){
