@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>声で見積書</title>
+<meta name="claude:search" content="スマホに話しかけるだけで見積書や請求書を作り、PDFにしてLINEやGmailで送れる無料アプリ。宛先と品目を声で入力すると、数量・単価・消費税・合計を自動計算し、A4の書類プレビューを表示します。見積書作成アプリ、請求書作成サービスに近いものです。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="声で見積書">
+<meta name="theme-color" content="#00463c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1714);--ink:light-dark(#10201c,#eef6f1);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--mute:light-dark(#5b6b66,#a9bbb4);--line:light-dark(#d9e3df,#24403a);--card:light-dark(#f4f8f6,#12241f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip;padding-bottom:110px}
+header{background:var(--g);color:#fff;padding:18px max(16px,env(safe-area-inset-left)) 22px}
+header h1{margin:0;font-size:30px;line-height:1.1;font-weight:900}
+header p{margin:6px 0 0;color:var(--lime);font-size:15px}
+nav{display:flex;gap:8px;margin-top:14px}
+nav button{flex:1;min-height:48px;border-radius:12px;border:2px solid #ffffff55;background:transparent;color:#fff;font-weight:700;font-size:16px;font-family:inherit}
+nav button[aria-pressed=true]{background:var(--lime);color:var(--g);border-color:var(--lime)}
+main{max-width:720px;margin:0 auto;padding:0 16px}
+section{padding:20px 0;border-bottom:1px solid var(--line)}
+h2{font-size:20px;margin:0 0 10px;display:flex;align-items:center;gap:10px}
+h2 b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--g);color:#fff;font-size:15px;flex:none}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,textarea,select{width:100%;font-size:16px;font-family:inherit;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid var(--coral);outline-offset:1px}
+.row{display:flex;gap:8px;align-items:stretch}
+.row>*{flex:1}
+.seg{display:flex;gap:8px;margin-bottom:6px}
+.seg button{flex:1;min-height:52px;border-radius:12px;border:2px solid var(--g);background:transparent;color:var(--ink);font-weight:900;font-size:18px;font-family:inherit}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+.mic{flex:none;width:56px;min-height:48px;border-radius:12px;border:0;background:var(--g);color:#fff;display:grid;place-items:center}
+.mic.on{background:var(--coral);animation:p 1s infinite}
+@keyframes p{50%{opacity:.6}}
+@media(prefers-reduced-motion:reduce){.mic.on{animation:none}}
+.mic svg{width:26px;height:26px}
+.big{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:72px;border:0;border-radius:18px;background:var(--g);color:#fff;font-weight:900;font-size:21px;font-family:inherit}
+.big.on{background:var(--coral)}
+.big svg{width:30px;height:30px}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.heard{background:var(--lime);color:var(--g);border-radius:12px;padding:12px;margin-top:10px;font-weight:700;display:none}
+.items{list-style:none;padding:0;margin:12px 0 0}
+.items li{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px}
+.items .top{display:flex;gap:8px}
+.items .top input{font-weight:700}
+.items .nums{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.3fr);gap:8px;margin-top:8px}
+.items .nums label{margin:0 0 2px}
+.items .sub{text-align:right;font-weight:700;margin-top:6px}
+.del{flex:none;width:48px;border:0;border-radius:10px;background:transparent;color:var(--coral);font-size:24px}
+.ghost{min-height:48px;padding:0 16px;border-radius:12px;border:2px solid var(--g);background:transparent;color:var(--ink);font-weight:700;font-size:16px;font-family:inherit}
+.tot{display:grid;gap:4px;margin-top:12px;font-size:16px}
+.tot div{display:flex;justify-content:space-between}
+.tot .gr{font-size:26px;font-weight:900;border-top:2px solid var(--ink);padding-top:6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;z-index:5}
+.bar button{flex:1;min-height:56px;border-radius:14px;border:0;font-weight:900;font-size:17px;font-family:inherit}
+#bShare{background:var(--coral);color:#fff}
+#bPrev{background:var(--g);color:#fff}
+.wrap{overflow:hidden;background:#8a9a95;padding:12px;border-radius:12px}
+#sheet{width:794px;height:1123px;background:#fff;color:#111;padding:44px 50px;font-family:"Noto Sans JP",sans-serif;font-size:13px;line-height:1.55;transform-origin:0 0;position:relative}
+#sheet .tr{text-align:right;font-size:14px}
+#sheet h3{text-align:center;font-size:32px;font-weight:700;margin:14px 0 22px;letter-spacing:.05em}
+#sheet .hd{display:grid;grid-template-columns:1fr 1fr;gap:36px}
+#sheet .to{font-size:19px;font-weight:700;text-decoration:underline;text-underline-offset:4px;margin:0 0 18px}
+#sheet .hd p{margin:0 0 10px}
+#sheet .amt{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid #111;font-size:17px;font-weight:700;margin:16px 0 14px;padding-bottom:2px}
+#sheet .amt b{font-size:19px}
+#sheet .co{position:relative;font-size:13px;line-height:1.5}
+#sheet .co .nm{font-size:15px;font-weight:700;margin-bottom:16px;padding-right:100px}
+#sheet .co .gap{height:12px}
+#sheet .co img{position:absolute;right:0;top:0;width:92px;height:92px;object-fit:contain}
+#sheet table{width:100%;border-collapse:collapse;margin-top:18px}
+#sheet th{background:#d9d9d9;font-weight:700;padding:7px;border:1px solid #111}
+#sheet td{border:1px solid #111;padding:0 10px;height:38px}
+#sheet td.n{text-align:right;white-space:nowrap}
+#sheet .sum{margin-left:auto;width:327px;border-collapse:collapse;margin-top:-1px}
+#sheet .sum td:first-child{width:205px}
+#sheet .bank{margin-top:22px;font-size:14px}
+#sheet .bank b{display:block}
+#sheet .note{margin-top:14px;font-size:13px;white-space:pre-wrap}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;display:none;z-index:9;max-width:90vw}
+dialog{border:0;border-radius:16px;padding:20px;max-width:420px;width:calc(100% - 32px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+.tabs>div{display:none}.tabs>div.on{display:block}
+.inkan{display:flex;gap:12px;align-items:center;margin-top:6px}
+.inkan img{width:72px;height:72px;object-fit:contain;border:1px dashed var(--line);border-radius:8px;background:#fff}
+.inkan input{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>声で見積書</h1>
+  <p>話すだけで作って、PDFでLINE・メールに送れます</p>
+  <nav>
+    <button id="tMake" aria-pressed="true">つくる</button>
+    <button id="tView" aria-pressed="false">見本を見る</button>
+    <button id="tSet" aria-pressed="false">自分の情報</button>
+  </nav>
+</header>
+
+<div class="tabs">
+<div id="pMake" class="on"><main>
+  <section>
+    <div class="seg"><button id="kEst" aria-pressed="true">見積書</button><button id="kInv" aria-pressed="false">請求書</button></div>
+  </section>
+  <section>
+    <h2><b>1</b>だれに出す？</h2>
+    <label for="to">会社名</label>
+    <div class="row">
+      <input id="to" placeholder="例：株式会社〇〇建設" autocomplete="off">
+      <button class="mic" data-for="to" aria-label="声で宛先を入力"></button>
+    </div>
+    <label for="toP">担当者（なくてもOK）</label>
+    <div class="row">
+      <input id="toP" placeholder="例：佐藤" autocomplete="off">
+      <button class="mic" data-for="toP" aria-label="声で担当者を入力"></button>
+    </div>
+    <label for="subj">件名</label>
+    <div class="row">
+      <input id="subj" placeholder="例：11月分人工代" autocomplete="off">
+      <button class="mic" data-for="subj" aria-label="声で件名を入力"></button>
+    </div>
+    <label for="date">日付</label>
+    <input id="date" type="date">
+  </section>
+
+  <section>
+    <h2><b>2</b>品目を話す</h2>
+    <button class="big" id="talk"></button>
+    <p class="hint">「江別市 4人工 2万円」のように、<b>品名・数・値段</b>を続けて話してください。ボタンを押すたびに1行ずつ増えます。</p>
+    <div class="heard" id="heard"></div>
+    <ul class="items" id="items"></ul>
+    <p class="hint" id="sampleNote">いま入っているのは見本です。「新しくする」で消せます。</p>
+    <button class="ghost" id="addRow">＋ 手で1行ふやす</button>
+    <div class="tot" id="tot"></div>
+  </section>
+
+  <section>
+    <h2><b>3</b>備考（なくてもOK）</h2>
+    <div class="row">
+      <textarea id="note" rows="3" placeholder="例：工期は約3日です"></textarea>
+      <button class="mic" data-for="note" aria-label="声で備考を入力"></button>
+    </div>
+    <p style="margin-top:16px"><button class="ghost" id="clear">新しくする（白紙から）</button></p>
+  </section>
+</main></div>
+
+<div id="pView"><main><section>
+  <h2 id="viewTitle">見本</h2>
+  <p class="hint" style="margin-top:0">この見た目のままPDFになります。</p>
+  <div class="wrap" id="wrap"><div id="sheet"></div></div>
+</section></main></div>
+
+<div id="pSet"><main><section>
+  <h2>自分の情報</h2>
+  <p class="hint" style="margin-top:0">1回入れれば、このスマホの中だけに保存されます（どこにも送られません）。</p>
+  <label for="cName">会社名・屋号</label><input id="cName" placeholder="例：株式会社〇〇板金">
+  <label for="cZip">郵便番号</label><input id="cZip" inputmode="numeric" placeholder="例：000-0000">
+  <label for="cAddr">住所（2行に分けるときは改行）</label><textarea id="cAddr" rows="2"></textarea>
+  <label for="cTel">電話番号</label><input id="cTel" inputmode="tel">
+  <label for="cFax">FAX（任意）</label><input id="cFax" inputmode="tel">
+  <label for="cMail">メール</label><input id="cMail" inputmode="email">
+  <label for="cReg">登録番号（インボイス・任意）</label><input id="cReg" placeholder="例：T1234567890123">
+  <label for="cBank">お振込先（任意）</label><textarea id="cBank" rows="2" placeholder="例：〇〇銀行 △△支店 普通口座 1234567 名義 カ）〇〇"></textarea>
+  <label>はんこ（印影）の写真（任意）</label>
+  <div class="inkan"><img id="inkImg" alt="印影"><label class="ghost" for="inkFile" style="display:inline-grid;place-items:center;margin:0;color:var(--ink)">写真を選ぶ</label><input type="file" id="inkFile" accept="image/*"><button class="ghost" id="inkDel">消す</button></div>
+  <label for="cTax">消費税</label>
+  <select id="cTax"><option value="10">10%（外税）</option><option value="8">8%（外税）</option><option value="0">税込み・税なし</option></select>
+  <label for="cValid">見積書の有効期限</label>
+  <select id="cValid"><option value="30">発行日から30日</option><option value="14">14日</option><option value="60">60日</option><option value="90">90日</option></select>
+  <label for="cPay">請求書のお支払い期限</label>
+  <select id="cPay"><option value="eom1">翌月末</option><option value="eom0">当月末</option><option value="eom2">翌々月末</option><option value="d30">発行日から30日</option></select>
+</section></main></div>
+</div>
+
+<div class="bar">
+  <button id="bPrev">見本を見る</button>
+  <button id="bShare">PDFで送る</button>
+</div>
+<div class="toast" id="toast"></div>
+<dialog id="dlg"><p id="dlgMsg"></p><div style="display:flex;gap:8px;flex-wrap:wrap" id="dlgBtns"></div></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const MIC='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2Z"/></svg>';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const br=s=>esc(s).replace(/\n/g,'<br>');
+const num=n=>Math.round(n||0).toLocaleString('ja-JP');
+const yen=n=>'¥'+num(n);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{toast('保存できませんでした（容量がいっぱいかもしれません）')}}};
+const SET=['cName','cZip','cAddr','cTel','cFax','cMail','cReg','cBank','cTax','cValid','cPay'];
+const FIELDS=['to','toP','subj','note','date'];
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function newNo(){return today().replace(/-/g,'')+'-'+String(store.get('mt_seq',0)%999+1).padStart(3,'0')}
+const sample={kind:'est',to:'株式会社〇〇建設',toP:'佐藤',subj:'11月分人工代',note:'',sample:true,items:[{n:'江別市 人工代',q:4,u:'人工',p:20000},{n:'上富良野 人工代',q:10,u:'人工',p:20000},{n:'高速代',q:1,u:'式',p:15000},{n:'軽油代',q:1,u:'式',p:10000}]};
+let S=store.get('mt_draft',null)||{...sample,no:newNo(),date:today()};
+const cfg=()=>Object.fromEntries(SET.map(k=>[k,$(k).value]));
+const KIND={est:{t:'御見積書',file:'見積書',lead:'下記のとおりお見積り申し上げます。',amt:'御見積金額',due:'有効期限',noL:'見積番号'},inv:{t:'請求書',file:'請求書',lead:'下記のとおりご請求申し上げます。',amt:'ご請求金額',due:'お支払い期限',noL:'請求番号'}};
+
+/* ---------- 音声の数字を読む ---------- */
+const KN={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+function jnum(s){
+  s=String(s).replace(/[,，、]/g,'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));
+  let total=0,sect=0,cur=null;
+  for(const ch of s){
+    if(/\d/.test(ch)){cur=(cur??0)*10+ +ch}
+    else if(ch in KN){cur=(cur??0)*10+KN[ch]}
+    else if(ch==='十'||ch==='百'||ch==='千'){sect+=(cur??1)*({'十':10,'百':100,'千':1000}[ch]);cur=null}
+    else if(ch==='万'){total+=(sect+(cur??0)||1)*10000;sect=0;cur=null}
+  }
+  return total+sect+(cur??0);
+}
+const NUM='[0-9０-９,，〇零一二三四五六七八九十百千万]+';
+const UNITS='人工|台|個|式|本|枚|件|時間|日|人|回|箇所|ヶ所|か所|カ所|セット|組|m2|㎡|平米|メートル|m|坪|缶|袋|箱|部屋|基|点|枚';
+function parse(t){
+  let s=t.trim().replace(/[。．]$/,'');
+  let p=0,q=1,u='式';
+  const pm=s.match(new RegExp('(?:単価|1つ|一つ|ひとつ)?\\s*('+NUM+')\\s*円'));
+  if(pm){p=jnum(pm[1]);s=s.replace(pm[0],' ')}
+  const qm=s.match(new RegExp('('+NUM+')\\s*('+UNITS+')'));
+  if(qm){q=jnum(qm[1])||1;u=qm[2]==='メートル'?'m':qm[2]==='平米'?'㎡':qm[2];s=s.replace(qm[0],' ')}
+  if(!pm){const lone=s.match(new RegExp('('+NUM+')\\s*$'));if(lone&&jnum(lone[1])>=100){p=jnum(lone[1]);s=s.replace(lone[0],' ')}}
+  const n=s.replace(/(を|が|で|は|の|と|単価|数量|値段|金額|合計)\s*$/,'').replace(/\s+/g,' ').replace(/^[、,\s]+|[、,\s]+$/g,'').trim();
+  return {n:n||'品目',q,u,p};
+}
+
+/* ---------- 音声入力 ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let dict=null,live=null;
+if(window.claude?.use){claude.use('dictation').then(d=>{dict=d}).catch(()=>{})}
+function listen(onText,onState){
+  if(SR){
+    const r=new SR();r.lang='ja-JP';r.interimResults=true;r.continuous=false;
+    let fin='';
+    r.onresult=e=>{let tmp='';for(const x of e.results){x.isFinal?fin=x[0].transcript:tmp+=x[0].transcript}onText(fin||tmp,false)};
+    r.onend=()=>{onState(false);if(fin)onText(fin,true)};
+    r.onerror=e=>{onState(false);if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('マイクが使えません。キーボードの🎤マイクで話してください')};
+    try{r.start();onState(true);return{stop:()=>r.stop()}}catch{}
+  }
+  if(dict){
+    let fin='';
+    dict.onPartial(({text})=>onText(fin+text,false));
+    dict.onFinal(({text})=>{fin+=text;onText(fin,false)});
+    dict.onState(({state})=>{if(state==='idle'){onState(false);if(fin)onText(fin,true)}});
+    dict.start().then(()=>onState(true)).catch(()=>{onState(false);toast('キーボードの🎤マイクで話してください')});
+    return{stop:()=>dict.stop()};
+  }
+  return null;
+}
+function micField(btn){
+  const id=btn.dataset.for,el=$(id);
+  if(live){live.stop();return}
+  const base=el.value;
+  live=listen((t,end)=>{el.value=(id==='note'&&base?base+'\n':'')+t;if(end)el.dispatchEvent(new Event('input',{bubbles:true}))},on=>{btn.classList.toggle('on',on);if(!on)live=null});
+  if(!live){el.focus();toast('キーボードの🎤マイクを押して話してください')}
+}
+document.querySelectorAll('.mic').forEach(b=>{b.innerHTML=MIC;b.onclick=()=>micField(b)});
+
+const talk=$('talk');
+const talkIdle=()=>{talk.classList.remove('on');talk.innerHTML=MIC+'押して話す'};talkIdle();
+function unsample(){if(S.sample){S.sample=false;$('sampleNote').hidden=true}}
+talk.onclick=()=>{
+  if(live){live.stop();return}
+  const h=$('heard');
+  live=listen((t,end)=>{h.style.display='block';h.textContent='聞き取り中：'+t;
+    if(end){if(S.sample){S.items=[];unsample()}const it=parse(t);S.items.push(it);save();renderItems();h.textContent='追加しました：'+it.n+' / '+it.q+it.u+' / '+yen(it.p)+'（違うときは下で直せます）'}},
+    on=>{if(on){talk.classList.add('on');talk.innerHTML=MIC+'聞いています…（押すと止まる）'}else{talkIdle();live=null}});
+  if(!live){if(S.sample){S.items=[];unsample()}S.items.push({n:'',q:1,u:'式',p:0});save();renderItems();$('n'+(S.items.length-1)).focus();toast('キーボードの🎤マイクを押して品名を話してください')}
+};
+
+/* ---------- 品目一覧 ---------- */
+function renderItems(){
+  $('sampleNote').hidden=!S.sample;
+  $('items').innerHTML=S.items.map((it,i)=>`<li data-i="${i}">
+    <div class="top"><input id="n${i}" data-k="n" value="${esc(it.n)}" placeholder="品名" aria-label="品名"><button class="del" data-del="${i}" aria-label="この行を消す">×</button></div>
+    <div class="nums">
+      <div><label for="q${i}">数量</label><input id="q${i}" data-k="q" inputmode="decimal" value="${esc(it.q)}"></div>
+      <div><label for="u${i}">単位</label><input id="u${i}" data-k="u" value="${esc(it.u)}"></div>
+      <div><label for="p${i}">単価（円）</label><input id="p${i}" data-k="p" inputmode="numeric" value="${esc(it.p)}"></div>
+    </div><div class="sub" id="s${i}">${yen(it.q*it.p)}</div></li>`).join('');
+  renderTot();
+}
+$('items').addEventListener('input',e=>{
+  const li=e.target.closest('li'),k=e.target.dataset.k;if(!li||!k)return;
+  const i=+li.dataset.i,v=e.target.value;
+  S.items[i][k]=(k==='q'||k==='p')?(+v||jnum(v)||0):v;
+  unsample();$('s'+i).textContent=yen(S.items[i].q*S.items[i].p);save();renderTot();
+});
+$('items').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;const i=+d.dataset.del,gone=S.items.splice(i,1)[0];save();renderItems();toast('消しました',()=>{S.items.splice(i,0,gone);save();renderItems()})});
+$('addRow').onclick=()=>{unsample();S.items.push({n:'',q:1,u:'式',p:0});save();renderItems();$('n'+(S.items.length-1)).focus()};
+function calc(){const c=cfg(),sub=S.items.reduce((a,x)=>a+x.q*x.p,0),rate=+c.cTax,tax=Math.floor(sub*rate/100);return{sub,tax,rate,total:sub+tax}}
+function renderTot(){const t=calc();$('tot').innerHTML=`<div><span>小計</span><span>${yen(t.sub)}</span></div>`+(t.rate?`<div><span>消費税(${t.rate}%)</span><span>${yen(t.tax)}</span></div>`:'')+`<div class="gr"><span>合計</span><span>${yen(t.total)}</span></div>`}
+
+/* ---------- 書類 ---------- */
+const pd=s=>{const[y,m,d]=(s||today()).split('-').map(Number);return new Date(y,m-1,d)};
+const jd=x=>x.getFullYear()+'年'+String(x.getMonth()+1).padStart(2,'0')+'月'+String(x.getDate()).padStart(2,'0')+'日';
+function dueDate(){const c=cfg(),d=pd(S.date);
+  if(S.kind==='est')return new Date(d.getFullYear(),d.getMonth(),d.getDate()+ +c.cValid);
+  if(c.cPay==='d30')return new Date(d.getFullYear(),d.getMonth(),d.getDate()+30);
+  return new Date(d.getFullYear(),d.getMonth()+ +c.cPay.slice(3)+1,0)}
+function renderSheet(){
+  const c=cfg(),t=calc(),K=KIND[S.kind],rows=[...S.items];while(rows.length<10)rows.push(null);
+  const ink=store.get('mt_ink','');
+  $('viewTitle').textContent=K.file+'の見本';
+  $('sheet').innerHTML=`<div class="tr">${jd(pd(S.date))}</div><div class="tr" style="margin-top:6px">${K.noL}: ${esc(S.no)}</div>
+  <h3>${K.t}</h3>
+  <div class="hd"><div>
+    <p class="to">${esc(S.to||'　　　　　　')} 御中</p>
+    ${S.toP?`<p>${esc(S.toP)}様</p>`:''}
+    <p>件名 : ${esc(S.subj)}</p><p>${K.lead}</p>
+    <div class="amt"><span>${K.amt}</span><b>¥ ${num(t.total)} -</b></div>
+    <p>${K.due} : ${jd(dueDate())}</p>
+  </div><div class="co">
+    ${ink?`<img src="${esc(ink)}" alt="">`:''}
+    <div class="nm">${esc(c.cName||'（「自分の情報」で会社名を入れてください）')}</div>
+    ${c.cZip?'〒'+esc(c.cZip)+'<br>':''}${br(c.cAddr)}<div class="gap"></div>
+    ${c.cTel?'TEL: '+esc(c.cTel)+'<br>':''}${c.cFax?'FAX: '+esc(c.cFax)+'<br>':''}${c.cMail?esc(c.cMail)+'<br>':''}${c.cReg?'登録番号: '+esc(c.cReg):''}
+  </div></div>
+  <table><thead><tr><th>品番・品名</th><th style="width:105px">数量</th><th style="width:100px">単価</th><th style="width:122px">金額</th></tr></thead><tbody>
+  ${rows.map(r=>r?`<tr><td>${esc(r.n)}</td><td class="n">${esc(r.q)} ${esc(r.u)}</td><td class="n">${num(r.p)}</td><td class="n">${num(r.q*r.p)}</td></tr>`:'<tr><td></td><td></td><td></td><td></td></tr>').join('')}
+  </tbody></table>
+  <table class="sum"><tr><td>小計</td><td class="n">${num(t.sub)}</td></tr>${t.rate?`<tr><td>消費税 (${t.rate}%)</td><td class="n">${num(t.tax)}</td></tr>`:''}<tr><td>合計</td><td class="n">${num(t.total)}</td></tr></table>
+  ${c.cBank?`<div class="bank"><b>お振込先：</b>${br(c.cBank)}</div>`:''}
+  ${S.note?`<div class="note"><b>備考：</b>\n${esc(S.note)}</div>`:''}`;
+  fit();
+}
+function fit(){const w=$('wrap').clientWidth-24,sh=$('sheet');if(w<=0)return;const k=Math.min(1,w/794);sh.style.transform=`scale(${k})`;$('wrap').style.height=(1123*k+24)+'px'}
+const ro=new ResizeObserver(fit);ro.observe($('wrap'));
+
+/* ---------- PDF・送信 ---------- */
+let dl=null;if(window.claude?.use){claude.use('downloads').then(d=>{dl=d}).catch(()=>{})}
+async function makePdf(){
+  renderSheet();const sh=$('sheet'),old=sh.style.transform;sh.style.transform='none';
+  try{await document.fonts?.ready;return await html2pdf().set({margin:0,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,backgroundColor:'#fff'},jsPDF:{unit:'px',format:[794,1123],hotfixes:['px_scaling']}}).from(sh).outputPdf('blob')}
+  finally{sh.style.transform=old}
+}
+$('bShare').onclick=async()=>{
+  if(!S.items.length){toast('品目を1つ以上入れてください');return}
+  if(!window.html2pdf){toast('PDFの部品を読み込めません。電波のよい所でもう一度開いてください');return}
+  toast('PDFを作っています…');
+  let blob;try{blob=await makePdf()}catch{toast('PDFを作れませんでした。もう一度押してください');return}
+  const K=KIND[S.kind],name=`${K.file}_${(S.to||'').replace(/[\\/:*?"<>|\s]/g,'')}_${S.no}.pdf`;
+  const file=new File([blob],name,{type:'application/pdf'});
+  const t=calc(),msg=`${S.to||''} 御中\n${S.subj||''}の${K.file}をお送りします。\n${K.amt}：${yen(t.total)}\n${cfg().cName||''}`;
+  store.set('mt_seq',store.get('mt_seq',0)+1);
+  if(navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file],title:K.file,text:msg});toast('送る画面を開きました');return}catch(e){if(e.name==='AbortError')return}
+  }
+  if(dl){try{await dl.save({filename:name,data:blob});toast('保存しました。LINEやメールに添付してください');return}catch{}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();
+  ask('PDFを保存しました。LINEかメールを開いて、保存したPDFを添付してください。',[['LINEを開く','https://line.me/R/msg/text/?'+encodeURIComponent(msg)],['Gmailを開く','https://mail.google.com/mail/?view=cm&su='+encodeURIComponent(K.file+'の送付')+'&body='+encodeURIComponent(msg)]]);
+};
+function ask(m,links){$('dlgMsg').textContent=m;$('dlgBtns').innerHTML=links.map(([l,u])=>`<a class="ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join('')+'<button class="ghost" id="dlgX">閉じる</button>';$('dlgX').onclick=()=>$('dlg').close();try{$('dlg').showModal()}catch{}}
+
+/* ---------- はんこ ---------- */
+function showInk(){const v=store.get('mt_ink','');$('inkImg').src=v||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('inkDel').hidden=!v}
+$('inkFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,240/Math.max(img.width,img.height));c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);store.set('mt_ink',c.toDataURL('image/png'));URL.revokeObjectURL(img.src);showInk();toast('はんこを入れました')};img.src=URL.createObjectURL(f);e.target.value=''};
+$('inkDel').onclick=()=>{store.set('mt_ink','');showInk()};
+
+/* ---------- 画面・保存 ---------- */
+let tt;function toast(m,undo){const e=$('toast');e.innerHTML=esc(m)+(undo?' <button class="ghost" style="min-height:36px;color:#fff;border-color:#fff;margin-left:8px" id="undo">元に戻す</button>':'');e.style.display='block';if(undo)$('undo').onclick=()=>{undo();e.style.display='none'};clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',undo?5000:3000)}
+function save(){store.set('mt_draft',S);window.claude?.hot?.snapshot?.(()=>S)}
+function fill(){FIELDS.forEach(k=>$(k).value=S[k]||(k==='date'?today():''));setKind(S.kind||'est',true);renderItems()}
+FIELDS.forEach(k=>$(k).addEventListener('input',()=>{S[k]=$(k).value;save()}));
+const C=store.get('mt_cfg',{});SET.forEach(k=>{if(C[k]!=null)$(k).value=C[k];for(const ev of['input','change'])$(k).addEventListener(ev,()=>{store.set('mt_cfg',cfg());renderTot()})});
+function setKind(k,quiet){S.kind=k;$('kEst').setAttribute('aria-pressed',k==='est');$('kInv').setAttribute('aria-pressed',k==='inv');$('bShare').textContent=KIND[k].file+'をPDFで送る';if(!quiet)save()}
+$('kEst').onclick=()=>setKind('est');$('kInv').onclick=()=>setKind('inv');
+$('clear').onclick=()=>{const old=S;S={kind:S.kind,to:'',toP:'',subj:'',note:'',items:[],no:newNo(),date:today()};fill();save();toast('白紙にしました',()=>{S=old;fill();save()})};
+const tabs={tMake:'pMake',tView:'pView',tSet:'pSet'};
+function show(t){for(const[b,p]of Object.entries(tabs)){$(b).setAttribute('aria-pressed',b===t);$(p).classList.toggle('on',b===t)}if(t==='tView')renderSheet();scrollTo(0,0)}
+Object.keys(tabs).forEach(b=>$(b).onclick=()=>show(b));
+$('bPrev').onclick=()=>show('tView');
+showInk();fill();
+}
+</script>
+</body>
+</html>
