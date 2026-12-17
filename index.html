@@ -47,7 +47,7 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid v
 .big.on{background:var(--coral)}
 .big svg{width:30px;height:30px}
 .hint{font-size:14px;color:var(--mute);margin:8px 0 0}
-.heard{background:var(--lime);color:var(--g);border-radius:12px;padding:12px;margin-top:10px;font-weight:700;display:none}
+.heard{white-space:pre-line;background:var(--lime);color:var(--g);border-radius:12px;padding:12px;margin-top:10px;font-weight:700;display:none}
 .items{list-style:none;padding:0;margin:12px 0 0}
 .items li{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px}
 .items .top{display:flex;gap:8px}
@@ -135,7 +135,7 @@ dialog::backdrop{background:#0008}
   <section>
     <h2><b>2</b>品目を話す</h2>
     <button class="big" id="talk"></button>
-    <p class="hint">「江別市 4人工 2万円」のように、<b>品名・数・値段</b>を続けて話してください。ボタンを押すたびに1行ずつ増えます。</p>
+    <p class="hint">「江別市 4人工 2万円」のように、<b>品名・数・値段</b>を話してください。<b>「円」まで言うと1行</b>になるので、続けて何行でも話せます。話し終わったらもう一度ボタンを押してください。</p>
     <label for="say">または、ここにキーボードの🎤マイクで話す</label>
     <div class="row"><input id="say" placeholder="例：高速代 1式 1万5千円" autocomplete="off" enterkeyhint="done"><button class="ghost" id="sayAdd" style="flex:none">追加</button></div>
     <div class="heard" id="heard"></div>
@@ -241,7 +241,7 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let dict=null,live=null;
 if(window.claude?.use){claude.use('dictation').then(d=>{dict=d}).catch(()=>{})}
 let srBad=false;
-function listen(onText,onState,onFail){
+function listen(onText,onState,onFail,cont){
   if(dict){
     let fin='';
     dict.onPartial(({text})=>onText(fin+text,false));
@@ -251,9 +251,9 @@ function listen(onText,onState,onFail){
     return{stop:()=>dict.stop()};
   }
   if(SR&&!srBad){
-    const r=new SR();r.lang='ja-JP';r.interimResults=true;r.continuous=false;
+    const r=new SR();r.lang='ja-JP';r.interimResults=true;r.continuous=!!cont;
     let fin='';
-    r.onresult=e=>{let tmp='';for(const x of e.results){x.isFinal?fin=x[0].transcript:tmp+=x[0].transcript}onText(fin||tmp,false)};
+    r.onresult=e=>{let f='',tmp='';for(const x of e.results){x.isFinal?f+=x[0].transcript+' ':tmp+=x[0].transcript}fin=f.trim();onText((f+tmp).trim(),false)};
     r.onend=()=>{onState(false);if(fin)onText(fin,true)};
     r.onerror=e=>{if(/not-allowed|service-not-allowed|audio-capture|network/.test(e.error)){srBad=true;onState(false);onFail()}};
     try{r.start();onState(true);return{stop:()=>r.stop()}}catch{srBad=true}
@@ -272,11 +272,18 @@ document.querySelectorAll('.mic').forEach(b=>{b.innerHTML=MIC;b.onclick=()=>micF
 const talk=$('talk');
 const talkIdle=()=>{talk.classList.remove('on');talk.innerHTML=MIC+'押して話す'};talkIdle();
 function unsample(){if(S.sample){S.sample=false;$('sampleNote').hidden=true}}
+/* 「円」ごとに1行に分ける */
+function splitSaid(t){
+  return (t.match(/[^円]*円|[^円]+$/g)||[])
+    .map(x=>x.replace(/^[\s、。,.]*(それから|それと|つぎは|次は|つぎ|次|あと|で)?[\s、。,.]*/,'').trim())
+    .filter(x=>x&&!/^[\s、。,.とでは]*$/.test(x));
+}
 function addSaid(t){
-  t=t.trim();if(!t)return;
+  const parts=splitSaid(t.trim());if(!parts.length)return;
   if(S.sample){S.items=[];unsample()}
-  const it=parse(t);S.items.push(it);save();renderItems();
-  const h=$('heard');h.style.display='block';h.textContent='追加しました：'+it.n+' / '+it.q+it.u+' / '+yen(it.p)+'（違うときは下で直せます）';
+  const its=parts.map(parse);S.items.push(...its);save();renderItems();
+  const h=$('heard');h.style.display='block';
+  h.textContent=(its.length>1?its.length+'行追加しました：\n':'追加しました：')+its.map(it=>it.n+' / '+it.q+it.u+' / '+yen(it.p)).join('\n')+'\n（違うときは下で直せます）';
 }
 function kbd(){const e=$('say');e.focus();e.scrollIntoView({block:'center'});toast('キーボードの🎤マイクを押して話し、「追加」を押してください')}
 talk.onclick=()=>{
@@ -284,7 +291,7 @@ talk.onclick=()=>{
   const h=$('heard');
   live=listen((t,end)=>{h.style.display='block';h.textContent='聞き取り中：'+t;if(end)addSaid(t)},
     on=>{if(on){talk.classList.add('on');talk.innerHTML=MIC+'聞いています…（押すと止まる）'}else{talkIdle();live=null}},
-    ()=>{live=null;talkIdle();kbd()});
+    ()=>{live=null;talkIdle();kbd()},true);
 };
 $('sayAdd').onclick=()=>{addSaid($('say').value);$('say').value=''};
 $('say').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('sayAdd').click()}});
