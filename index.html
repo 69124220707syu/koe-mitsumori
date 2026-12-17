@@ -297,7 +297,7 @@ function renderItems(){
     <div class="nums">
       <div><label for="q${i}">数量</label><input id="q${i}" data-k="q" inputmode="decimal" value="${esc(it.q)}"></div>
       <div><label for="u${i}">単位</label><input id="u${i}" data-k="u" value="${esc(it.u)}"></div>
-      <div><label for="p${i}">単価（円）</label><input id="p${i}" data-k="p" inputmode="numeric" value="${esc(it.p)}"></div>
+      <div><label for="p${i}">単価（円）</label><input id="p${i}" data-k="p" inputmode="numeric" placeholder="金額を入力" value="${it.p?esc(it.p):''}"></div>
     </div><div class="sub" id="s${i}">${yen(it.q*it.p)}</div></li>`).join('');
   renderTot();
 }
