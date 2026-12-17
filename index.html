@@ -391,6 +391,20 @@ const tabs={tMake:'pMake',tView:'pView',tSet:'pSet'};
 function show(t){for(const[b,p]of Object.entries(tabs)){$(b).setAttribute('aria-pressed',b===t);$(p).classList.toggle('on',b===t)}if(t==='tView')renderSheet();scrollTo(0,0)}
 Object.keys(tabs).forEach(b=>$(b).onclick=()=>show(b));
 $('bPrev').onclick=()=>show('tView');
+/* ---------- Enterで次の項目へ ---------- */
+function fields(){return[...document.querySelectorAll('.tabs>div.on input:not([type=file]):not(#say),.tabs>div.on select,.tabs>div.on textarea')].filter(e=>e.offsetParent)}
+function hints(){document.querySelectorAll('input:not(#say)').forEach(e=>e.enterKeyHint='next')}
+document.addEventListener('keydown',e=>{
+  const t=e.target;
+  if(e.key!=='Enter'||e.isComposing||e.keyCode===229||t.id==='say'||t.tagName==='TEXTAREA'||t.tagName==='BUTTON')return;
+  if(!/^(INPUT|SELECT)$/.test(t.tagName))return;
+  e.preventDefault();
+  const li=t.closest('#items li');
+  if(li&&t.dataset.k==='p'&&+li.dataset.i===S.items.length-1){$('addRow').click();return}
+  const f=fields(),i=f.indexOf(t),nx=f[i+1];
+  if(nx){nx.focus();if(nx.select&&nx.tagName==='INPUT'&&nx.type!=='date')nx.select()}else t.blur();
+});
+new MutationObserver(hints).observe($('items'),{childList:true});hints();
 showInk();fill();
 }
 </script>
