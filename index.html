@@ -86,6 +86,8 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid v
 #sheet .bank{margin-top:22px;font-size:14px}
 #sheet .bank b{display:block}
 #sheet .note{margin-top:14px;font-size:13px;white-space:pre-wrap}
+.mhelp{margin:12px auto 0;max-width:720px;padding:14px 16px;border-radius:14px;background:#fff4e5;color:#5a3500;border:2px solid #f0a040;font-size:16px;line-height:1.6}
+.mhelp b{display:block;font-size:17px;margin-bottom:4px}.mhelp a{display:inline-block;margin:8px 8px 0 0;padding:10px 16px;border-radius:10px;background:#0b6e6e;color:#fff;font-weight:700;text-decoration:none}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;display:none;z-index:9;max-width:90vw}
 dialog{border:0;border-radius:16px;padding:20px;max-width:420px;width:calc(100% - 32px);background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#0008}
@@ -106,6 +108,7 @@ dialog::backdrop{background:#0008}
   </nav>
 </header>
 
+<div id="micHelp" class="mhelp" hidden></div>
 <div class="tabs">
 <div id="pMake" class="on"><main>
   <section>
@@ -241,6 +244,23 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let dict=null,live=null;
 if(window.claude?.use){claude.use('dictation').then(d=>{dict=d}).catch(()=>{})}
 let srBad=false;
+/* 声の入力が使えない時に、理由と直し方を出す */
+const UA=navigator.userAgent,inLine=/\bLine\//i.test(UA),inApp=inLine||/FBAN|FBAV|Instagram|; wv\)/i.test(UA),isAndroid=/Android/i.test(UA);
+const here=location.origin+location.pathname;
+function micHelp(why){
+  const chrome=isAndroid?`<a href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">Chromeで開く</a>`:'';
+  const ext=inLine?`<a href="${here}?openExternalBrowser=1">ブラウザで開き直す</a>`:'';
+  const msg={
+    inapp:`<b>LINEなどのアプリの中で開いているので、声の入力が使えません</b>下のボタンで、Chrome（ブラウザ）で開き直してください。右上の「︙」→「他のアプリで開く」でも開けます。`,
+    denied:`<b>マイクが「許可しない」になっています</b>画面上のアドレス欄の左のマーク（🔒や⚙）を押す →「権限」または「サイトの設定」→「マイク」を「許可」にして、ページを開き直してください。`,
+    network:`<b>声の入力にはインターネットが必要です</b>電波やWi-Fiの良い所で、もう一度マイクを押してください。`,
+    none:`<b>このブラウザでは声の入力が使えません</b>Chromeで開いてください。`
+  }[why]||'';
+  if(!msg)return;const e=$('micHelp');e.innerHTML=msg+'<br>'+chrome+ext+'<br><small>今は、文字を入れる欄を押して、キーボードの🎤マイク（ない時は「…」の中）で話すこともできます。</small>';e.hidden=false;
+}
+if(inApp){micHelp('inapp');
+  // LINEの中なら、まず外のブラウザで開き直す（1回だけ）
+  if(inLine&&!/openExternalBrowser/.test(location.search))location.replace(here+'?openExternalBrowser=1')}
 function listen(onText,onState,onFail,cont){
   if(dict){
     let fin='';
@@ -255,9 +275,10 @@ function listen(onText,onState,onFail,cont){
     let fin='';
     r.onresult=e=>{let f='',tmp='';for(const x of e.results){x.isFinal?f+=x[0].transcript+' ':tmp+=x[0].transcript}fin=f.trim();onText((f+tmp).trim(),false)};
     r.onend=()=>{onState(false);if(fin)onText(fin,true)};
-    r.onerror=e=>{if(/not-allowed|service-not-allowed|audio-capture|network/.test(e.error)){srBad=true;onState(false);onFail()}};
+    r.onerror=e=>{if(/not-allowed|service-not-allowed|audio-capture|network/.test(e.error)){srBad=!/network/.test(e.error);onState(false);micHelp(/network/.test(e.error)?'network':inApp?'inapp':'denied');onFail()}};
     try{r.start();onState(true);return{stop:()=>r.stop()}}catch{srBad=true}
   }
+  micHelp(inApp?'inapp':'none');
   onFail();return null;
 }
 function micField(btn){
