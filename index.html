@@ -154,6 +154,9 @@ dialog::backdrop{background:#0008}
       <textarea id="note" rows="3" placeholder="例：工期は約3日です"></textarea>
       <button class="mic" data-for="note" aria-label="声で備考を入力"></button>
     </div>
+    <div id="bankW" hidden><label>お振込先</label>
+      <div class="seg" id="bankSeg"><button data-b="1">①</button><button data-b="2">②</button><button data-b="both">両方</button><button data-b="none" style="font-size:15px">なし</button></div>
+      <p class="hint" id="bankShow" style="white-space:pre-line"></p></div>
     <p style="margin-top:16px"><button class="ghost" id="clear">新しくする（白紙から）</button></p>
   </section>
 </main></div>
@@ -174,7 +177,9 @@ dialog::backdrop{background:#0008}
   <label for="cFax">FAX（任意）</label><input id="cFax" inputmode="tel">
   <label for="cMail">メール</label><input id="cMail" inputmode="email">
   <label for="cReg">登録番号（インボイス・任意）</label><input id="cReg" placeholder="例：T1234567890123">
-  <label for="cBank">お振込先（任意）</label><textarea id="cBank" rows="2" placeholder="例：〇〇銀行 △△支店 普通口座 1234567 名義 カ）〇〇"></textarea>
+  <label for="cBank">お振込先 ①（任意）</label><textarea id="cBank" rows="2" placeholder="例：〇〇銀行 △△支店 普通口座 1234567 名義 カ）〇〇"></textarea>
+  <label for="cBank2">お振込先 ②（2つ目がある時）</label><textarea id="cBank2" rows="2" placeholder="例：ゆうちょ銀行 〇〇八店 普通 1234567 名義 〇〇"></textarea>
+  <p class="hint">②を入れると、「つくる」画面でどちらを載せるか選べます。</p>
   <label>はんこ（印影）の写真（任意）</label>
   <div class="inkan"><img id="inkImg" alt="印影"><label class="ghost" for="inkFile" style="display:inline-grid;place-items:center;margin:0;color:var(--ink)">写真を選ぶ</label><input type="file" id="inkFile" accept="image/*"><button class="ghost" id="inkDel">消す</button></div>
   <label for="cTax">消費税</label>
@@ -203,7 +208,7 @@ const br=s=>esc(s).replace(/\n/g,'<br>');
 const num=n=>Math.round(n||0).toLocaleString('ja-JP');
 const yen=n=>'¥'+num(n);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{toast('保存できませんでした（容量がいっぱいかもしれません）')}}};
-const SET=['cName','cZip','cAddr','cTel','cFax','cMail','cReg','cBank','cTax','cValid','cPay'];
+const SET=['cName','cZip','cAddr','cTel','cFax','cMail','cReg','cBank','cBank2','cTax','cValid','cPay'];
 const FIELDS=['to','toP','subj','note','date'];
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function newNo(){return today().replace(/-/g,'')+'-'+String(store.get('mt_seq',0)%999+1).padStart(3,'0')}
@@ -369,7 +374,7 @@ function renderSheet(){
   ${rows.map(r=>r?`<tr><td>${esc(r.n)}</td><td class="n">${esc(r.q)} ${esc(r.u)}</td><td class="n">${num(r.p)}</td><td class="n">${num(r.q*r.p)}</td></tr>`:'<tr><td></td><td></td><td></td><td></td></tr>').join('')}
   </tbody></table>
   <table class="sum"><tr><td>小計</td><td class="n">${num(t.sub)}</td></tr>${t.rate?`<tr><td>消費税 (${t.rate}%)</td><td class="n">${num(t.tax)}</td></tr>`:''}<tr><td>合計</td><td class="n">${num(t.total)}</td></tr></table>
-  ${c.cBank?`<div class="bank"><b>お振込先：</b>${br(c.cBank)}</div>`:''}
+  ${(()=>{const bs=banksOf(c);return bs.length?`<div class="bank"><b>お振込先：</b>${bs.map(br).join('<br>')}</div>`:''})()}
   ${S.note?`<div class="note"><b>備考：</b>\n${esc(S.note)}</div>`:''}`;
   fit();
 }
@@ -413,6 +418,14 @@ function fill(){FIELDS.forEach(k=>$(k).value=S[k]||(k==='date'?today():''));setK
 FIELDS.forEach(k=>$(k).addEventListener('input',()=>{S[k]=$(k).value;save()}));
 const C=store.get('mt_cfg',{});SET.forEach(k=>{if(C[k]!=null)$(k).value=C[k];for(const ev of['input','change'])$(k).addEventListener(ev,()=>{store.set('mt_cfg',cfg());renderTot()})});
 function setKind(k,quiet){S.kind=k;$('kEst').setAttribute('aria-pressed',k==='est');$('kInv').setAttribute('aria-pressed',k==='inv');$('bShare').textContent=KIND[k].file+'をPDFで送る';if(!quiet)save()}
+// 振込先 ①・② のどちらを載せるか
+function banksOf(c){const b1=(c.cBank||'').trim(),b2=(c.cBank2||'').trim(),w=b2?(S.bank||'1'):'1';
+  return (w==='both'?[b1,b2]:w==='2'?[b2]:w==='none'?[]:[b1]).filter(Boolean)}
+function renderBank(){const c=cfg(),has2=!!(c.cBank2||'').trim();$('bankW').hidden=!has2;if(!has2)return;
+  const w=S.bank||'1';$('bankSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===w));
+  $('bankShow').textContent=banksOf(c).join('\n')||'（PDFに振込先を載せません）'}
+$('bankSeg').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;S.bank=b.dataset.b;save();renderBank()};
+renderBank();SET.forEach(k=>$(k).addEventListener('input',renderBank));
 $('kEst').onclick=()=>setKind('est');$('kInv').onclick=()=>setKind('inv');
 $('clear').onclick=()=>{const old=S;S={kind:S.kind,to:'',toP:'',subj:'',note:'',items:[],no:newNo(),date:today()};fill();save();toast('白紙にしました',()=>{S=old;fill();save()})};
 const tabs={tMake:'pMake',tView:'pView',tSet:'pSet'};
